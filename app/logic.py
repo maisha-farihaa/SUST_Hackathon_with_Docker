@@ -377,15 +377,48 @@ def build_customer_reply(case_type: str, evidence_verdict: str) -> str:
     )
 
 
+# Phrases that, if found immediately before a forbidden pattern, indicate the
+# match is protective/negated language ("do NOT share your pin") rather than
+# an actual request for the credential. Without this, our own safe templates
+# (which say "please do not share your PIN, OTP...") get false-flagged and
+# replaced with the generic fallback, because "share your pin" is a literal
+# substring of "do not share your pin".
+NEGATION_PREFIXES = [
+    "do not", "don't", "never", "will never", "won't", "will not",
+    "please don't", "please do not", "not to",
+]
+
+_NEGATION_WINDOW = 25  # chars to look back before a matched phrase
+
+
+def _flagged_without_negation(text_lower: str, patterns: list) -> bool:
+    for pattern in patterns:
+        start = 0
+        while True:
+            idx = text_lower.find(pattern, start)
+            if idx == -1:
+                break
+            window = text_lower[max(0, idx - _NEGATION_WINDOW):idx]
+            if not any(neg in window for neg in NEGATION_PREFIXES):
+                return True
+            start = idx + 1
+    return False
+
+
 def sanitize_reply(reply: str) -> str:
     """
     Final safety net: if, for any reason, a forbidden term or an unauthorized
     confirmation phrase slipped into the reply, replace it with the safe default.
+
+    Negation-aware: protective phrasing like "please do not share your PIN"
+    is not treated as a violation, since it's advice to the customer, not a
+    request from us. Only genuine request phrasing (e.g. a bare "share your
+    PIN" with no preceding negation) triggers the fallback.
     """
     lower = reply.lower()
-    if any(p in lower for p in FORBIDDEN_REQUEST_PATTERNS):
+    if _flagged_without_negation(lower, FORBIDDEN_REQUEST_PATTERNS):
         return build_customer_reply("other", "insufficient_data")
-    if any(p in lower for p in UNAUTHORIZED_CONFIRM_PATTERNS):
+    if _flagged_without_negation(lower, UNAUTHORIZED_CONFIRM_PATTERNS):
         return build_customer_reply("other", "insufficient_data")
     return reply
 
