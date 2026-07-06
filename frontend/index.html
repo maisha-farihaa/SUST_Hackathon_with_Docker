@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QueueStorm Investigator — Case Dispatch Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0A1420;
+    --panel:#101C2E;
+    --panel-raised:#152337;
+    --line:#22314A;
+    --text:#EDEFF3;
+    --muted:#8C9AB3;
+    --amber:#F2A93C;
+    --teal:#3FBFAD;
+    --rose:#E86A5C;
+    --violet:#8B8FE8;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #142238 0%, transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, #12233020 0%, transparent 55%),
+      var(--ink);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+  ::selection{ background:var(--teal); color:#06231f; }
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:18px 28px;
+    border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+  }
+  .brand{
+    display:flex;
+    align-items:baseline;
+    gap:12px;
+  }
+  .brand .mark{
+    width:10px;height:10px;border-radius:2px;
+    background:var(--teal);
+    box-shadow:0 0 12px 2px rgba(63,191,173,0.6);
+  }
+  .brand h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:18px;
+    letter-spacing:0.02em;
+    margin:0;
+  }
+  .brand .sub{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    color:var(--muted);
+    text-transform:uppercase;
+  }
+  .pressure{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--muted);
+    text-align:right;
+    line-height:1.5;
+  }
+  .pressure b{
+    color:var(--amber);
+    font-size:16px;
+    font-weight:600;
+  }
+
+  /* ---------- Layout ---------- */
+  .console{
+    flex:1;
+    display:grid;
+    grid-template-columns:380px 1fr;
+    gap:0;
+    min-height:0;
+  }
+  @media (max-width:880px){
+    .console{grid-template-columns:1fr; grid-template-rows:auto 1fr;}
+  }
+
+  /* ---------- Intake panel ---------- */
+  .intake{
+    border-right:1px solid var(--line);
+    padding:22px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+  }
+  .intake h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:13px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin:0 0 2px 0;
+  }
+  label{
+    font-size:12px;
+    color:var(--muted);
+    display:block;
+    margin-bottom:6px;
+    font-family:'IBM Plex Mono',monospace;
+    letter-spacing:0.03em;
+  }
+  input[type=text], input[type=number], textarea, select{
+    width:100%;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--text);
+    border-radius:6px;
+    padding:9px 10px;
+    font-family:'Inter',sans-serif;
+    font-size:13px;
+    outline:none;
+    transition:border-color .15s ease;
+  }
+  input:focus, textarea:focus, select:focus{
+    border-color:var(--teal);
+  }
+  textarea{ resize:vertical; min-height:88px; line-height:1.4; }
+  .field{ margin-bottom:2px; }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+  .txn-list{ display:flex; flex-direction:column; gap:8px; }
+  .txn-row{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr auto;
+    gap:6px;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:8px;
+  }
+  .txn-row input, .txn-row select{ padding:6px 7px; font-size:12px; }
+  .txn-row button{
+    background:transparent;
+    border:none;
+    color:var(--rose);
+    cursor:pointer;
+    font-size:16px;
+    line-height:1;
+  }
+  .ghost-btn{
+    background:transparent;
+    border:1px dashed var(--line);
+    color:var(--muted);
+    border-radius:6px;
+    padding:8px;
+    font-size:12px;
+    cursor:pointer;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .ghost-btn:hover{ border-color:var(--teal); color:var(--teal); }
+
+  .presets{ display:flex; gap:8px; flex-wrap:wrap; }
+  .preset-chip{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    padding:6px 10px;
+    border-radius:100px;
+    border:1px solid var(--line);
+    color:var(--muted);
+    background:var(--panel-raised);
+    cursor:pointer;
+  }
+  .preset-chip:hover{ border-color:var(--violet); color:var(--violet); }
+
+  .dispatch-btn{
+    margin-top:6px;
+    background:var(--teal);
+    color:#06231f;
+    border:none;
+    border-radius:6px;
+    padding:12px;
+    font-weight:600;
+    font-size:14px;
+    cursor:pointer;
+    font-family:'Space Grotesk',sans-serif;
+    letter-spacing:0.02em;
+  }
+  .dispatch-btn:hover{ filter:brightness(1.08); }
+  .dispatch-btn:disabled{ opacity:0.5; cursor:not-allowed; }
+
+  .endpoint{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  /* ---------- Feed ---------- */
+  .feed{
+    overflow-y:auto;
+    padding:22px 26px;
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+  }
+  .empty-state{
+    margin:auto;
+    text-align:center;
+    color:var(--muted);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    max-width:320px;
+    line-height:1.6;
+  }
+
+  .case{
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--panel);
+    overflow:hidden;
+    animation:rise .25s ease;
+  }
+  @keyframes rise{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+  .case-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:12px 16px;
+    border-bottom:1px solid var(--line);
+    background:rgba(255,255,255,0.015);
+  }
+  .case-head .tid{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--violet);
+  }
+  .case-head .time{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--muted);
+  }
+
+  .complaint-bubble{
+    margin:14px 16px 0 16px;
+    padding:12px 14px;
+    background:var(--panel-raised);
+    border-left:2px solid var(--muted);
+    border-radius:0 8px 8px 0;
+    font-size:13.5px;
+    line-height:1.5;
+    color:#D9DEE8;
+  }
+
+  .verdict-wrap{
+    display:flex;
+    justify-content:flex-end;
+    padding:10px 16px 0 16px;
+  }
+  .stamp{
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:600;
+    font-size:11.5px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    padding:6px 12px;
+    border:2px solid currentColor;
+    border-radius:3px;
+    transform:rotate(-4deg);
+    display:inline-block;
+  }
+  .stamp.consistent{ color:var(--teal); }
+  .stamp.inconsistent{ color:var(--rose); }
+  .stamp.insufficient_data{ color:var(--amber); }
+
+  .chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    padding:12px 16px 0 16px;
+  }
+  .chip{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    padding:4px 9px;
+    border-radius:100px;
+    border:1px solid var(--line);
+    color:var(--muted);
+  }
+  .chip.dept{ color:var(--violet); border-color:rgba(139,143,232,0.4); }
+  .chip.sev-low{ color:var(--muted); }
+  .chip.sev-medium{ color:var(--amber); border-color:rgba(242,169,60,0.4); }
+  .chip.sev-high, .chip.sev-critical{ color:var(--rose); border-color:rgba(232,106,92,0.5); }
+  .chip.review{ color:var(--amber); border-color:rgba(242,169,60,0.4); }
+
+  .case-body{ padding:14px 16px 16px 16px; display:flex; flex-direction:column; gap:12px; }
+  .kv .k{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:4px;
+  }
+  .kv .v{ font-size:13.5px; line-height:1.55; color:var(--text); }
+  .reply-box{
+    border:1px solid var(--line);
+    border-left:2px solid var(--teal);
+    border-radius:0 8px 8px 0;
+    padding:10px 12px;
+    background:rgba(63,191,173,0.05);
+    font-size:13px;
+    line-height:1.55;
+    color:#DCEFEC;
+  }
+
+  .loading-case{
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:16px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .dot-flash{ display:inline-flex; gap:4px; }
+  .dot-flash span{
+    width:5px;height:5px;border-radius:50%;
+    background:var(--teal);
+    animation:flash 1s infinite ease-in-out;
+  }
+  .dot-flash span:nth-child(2){ animation-delay:.15s; }
+  .dot-flash span:nth-child(3){ animation-delay:.3s; }
+  @keyframes flash{ 0%,80%,100%{opacity:.2;} 40%{opacity:1;} }
+
+  .error-case{
+    border:1px solid rgba(232,106,92,0.5);
+    background:rgba(232,106,92,0.06);
+    border-radius:10px;
+    padding:14px 16px;
+    font-size:13px;
+    color:var(--rose);
+    font-family:'IBM Plex Mono',monospace;
+  }
+
+  ::-webkit-scrollbar{ width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb{ background:var(--line); border-radius:4px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="mark"></span>
+    <div>
+      <h1>QueueStorm Investigator</h1>
+      <div class="sub">Case Dispatch Console</div>
+    </div>
+  </div>
+  <div class="pressure">
+    QUEUE PRESSURE <b id="pressure-num">11</b>/HR<br>
+    <span id="pressure-note">campaign hour 1 of 8</span>
+  </div>
+</header>
+
+<div class="console">
+
+  <!-- ============ INTAKE PANEL ============ -->
+  <div class="intake">
+    <div>
+      <h2>API Endpoint</h2>
+      <input type="text" id="apiBase" value="https://queuestorm-investigator-production-567e.up.railway.app">
+      <div class="endpoint" id="apiStatus">● checking connection…</div>
+    </div>
+
+    <div>
+      <h2>Quick scenarios</h2>
+      <div class="presets">
+        <span class="preset-chip" data-preset="wrong">Wrong transfer</span>
+        <span class="preset-chip" data-preset="phishing">Phishing call</span>
+        <span class="preset-chip" data-preset="failed">Payment failed</span>
+        <span class="preset-chip" data-preset="blank">Blank ticket</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Ticket ID</label>
+      <input type="text" id="ticketId" value="TKT-001">
+    </div>
+
+    <div class="row2">
+      <div class="field">
+        <label>Channel</label>
+        <select id="channel">
+          <option value="in_app_chat">in_app_chat</option>
+          <option value="call_center">call_center</option>
+          <option value="email">email</option>
+          <option value="merchant_portal">merchant_portal</option>
+          <option value="field_agent">field_agent</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>User type</label>
+        <select id="userType">
+          <option value="customer">customer</option>
+          <option value="merchant">merchant</option>
+          <option value="agent">agent</option>
+          <option value="unknown">unknown</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Customer complaint</label>
+      <textarea id="complaint" placeholder="Type the complaint as the customer would say it…">I sent 5000 taka to a wrong number around 2pm today by mistake, please help.</textarea>
+    </div>
+
+    <div class="field">
+      <label>Transaction history</label>
+      <div class="txn-list" id="txnList"></div>
+      <div style="margin-top:8px;">
+        <span class="ghost-btn" id="addTxn">+ add transaction</span>
+      </div>
+    </div>
+
+    <button class="dispatch-btn" id="dispatchBtn">Dispatch to investigator →</button>
+  </div>
+
+  <!-- ============ FEED ============ -->
+  <div class="feed" id="feed">
+    <div class="empty-state">
+      No cases dispatched yet.<br>
+      Fill in a complaint on the left — or pick a quick scenario —<br>
+      and hit <b>Dispatch</b> to see the investigator's report.
+    </div>
+  </div>
+
+</div>
+
+<script>
+const txnListEl = document.getElementById('txnList');
+const feedEl = document.getElementById('feed');
+const apiStatusEl = document.getElementById('apiStatus');
+let txnCounter = 0;
+
+function addTxnRow(data){
+  data = data || {};
+  txnCounter++;
+  const row = document.createElement('div');
+  row.className = 'txn-row';
+  row.innerHTML = `
+    <input type="text" placeholder="TXN id" class="t-id" value="${data.transaction_id||''}">
+    <input type="number" placeholder="amount" class="t-amt" value="${data.amount||''}">
+    <input type="text" placeholder="counterparty" class="t-cp" value="${data.counterparty||''}">
+    <button title="remove">✕</button>
+  `;
+  row.querySelector('button').onclick = () => row.remove();
+  txnListEl.appendChild(row);
+}
+
+document.getElementById('addTxn').onclick = () => addTxnRow();
+
+function readTxns(){
+  return Array.from(txnListEl.querySelectorAll('.txn-row')).map(row => {
+    const id = row.querySelector('.t-id').value.trim();
+    const amt = row.querySelector('.t-amt').value.trim();
+    const cp = row.querySelector('.t-cp').value.trim();
+    if(!id && !amt && !cp) return null;
+    return {
+      transaction_id: id || ('TXN-' + Math.floor(Math.random()*9000+1000)),
+      amount: amt ? parseFloat(amt) : undefined,
+      counterparty: cp || undefined,
+      status: 'completed'
+    };
+  }).filter(Boolean);
+}
+
+// ---- presets ----
+const presets = {
+  wrong: {
+    complaint: "I sent 5000 taka to a wrong number around 2pm today by mistake, please help.",
+    txns: [{transaction_id:'TXN-9101', amount:5000, counterparty:'+8801719876543'}]
+  },
+  phishing: {
+    complaint: "Someone called claiming to be a bKash officer and asked for my OTP and PIN. I did not share it but I'm worried.",
+    txns: []
+  },
+  failed: {
+    complaint: "My payment to the merchant failed but the amount was deducted from my balance immediately.",
+    txns: [{transaction_id:'TXN-4471', amount:1200, counterparty:'MerchantX'}]
+  },
+  blank: { complaint: "", txns: [] }
+};
+
+document.querySelectorAll('.preset-chip').forEach(chip => {
+  chip.onclick = () => {
+    const p = presets[chip.dataset.preset];
+    document.getElementById('complaint').value = p.complaint;
+    txnListEl.innerHTML = '';
+    p.txns.forEach(addTxnRow);
+    if(p.txns.length === 0){} // leave empty
+  };
+});
+
+addTxnRow({transaction_id:'TXN-9101', amount:5000, counterparty:'+8801719876543'});
+
+// ---- health check ----
+async function checkHealth(){
+  const base = document.getElementById('apiBase').value.replace(/\/$/, '');
+  try{
+    const res = await fetch(base + '/health');
+    if(res.ok){
+      apiStatusEl.textContent = '● connected';
+      apiStatusEl.style.color = '#3FBFAD';
+    } else {
+      apiStatusEl.textContent = '● endpoint responded with ' + res.status;
+      apiStatusEl.style.color = '#F2A93C';
+    }
+  }catch(e){
+    apiStatusEl.textContent = '● cannot reach endpoint';
+    apiStatusEl.style.color = '#E86A5C';
+  }
+}
+checkHealth();
+document.getElementById('apiBase').addEventListener('change', checkHealth);
+
+// ---- queue pressure ambient ticker (cosmetic, echoes the problem statement narrative) ----
+let pressure = 11;
+setInterval(() => {
+  pressure = Math.min(40, pressure + (Math.random() > 0.6 ? 1 : 0));
+  document.getElementById('pressure-num').textContent = pressure;
+}, 4000);
+
+// ---- severity/verdict label helpers ----
+function esc(s){
+  const d = document.createElement('div');
+  d.textContent = s == null ? '' : String(s);
+  return d.innerHTML;
+}
+
+function renderCase(request, response, error){
+  const card = document.createElement('div');
+  card.className = 'case';
+
+  const now = new Date().toLocaleTimeString();
+
+  if(error){
+    card.innerHTML = `
+      <div class="case-head">
+        <span class="tid">${esc(request.ticket_id)}</span>
+        <span class="time">${now}</span>
+      </div>
+      <div class="complaint-bubble">${esc(request.complaint)}</div>
+      <div style="padding:14px 16px;">
+        <div class="error-case">⚠ ${esc(error)}</div>
+      </div>
+    `;
+    feedEl.prepend(card);
+    return;
+  }
+
+  const sevClass = 'sev-' + (response.severity || 'low');
+  const verdictClass = response.evidence_verdict || 'insufficient_data';
+
+  card.innerHTML = `
+    <div class="case-head">
+      <span class="tid">${esc(response.ticket_id)}</span>
+      <span class="time">${now}</span>
+    </div>
+    <div class="complaint-bubble">${esc(request.complaint)}</div>
+    <div class="verdict-wrap">
+      <span class="stamp ${verdictClass}">Evidence: ${esc(response.evidence_verdict).replace('_',' ')}</span>
+    </div>
+    <div class="chips">
+      <span class="chip">${esc(response.case_type)}</span>
+      <span class="chip dept">${esc(response.department)}</span>
+      <span class="chip ${sevClass}">${esc(response.severity)} severity</span>
+      ${response.human_review_required ? '<span class="chip review">human review required</span>' : ''}
+      ${response.relevant_transaction_id ? `<span class="chip">matched ${esc(response.relevant_transaction_id)}</span>` : ''}
+    </div>
+    <div class="case-body">
+      <div class="kv">
+        <div class="k">Agent summary</div>
+        <div class="v">${esc(response.agent_summary)}</div>
+      </div>
+      <div class="kv">
+        <div class="k">Recommended next action</div>
+        <div class="v">${esc(response.recommended_next_action)}</div>
+      </div>
+      <div class="kv">
+        <div class="k">Customer reply (safe draft)</div>
+        <div class="reply-box">${esc(response.customer_reply)}</div>
+      </div>
+    </div>
+  `;
+  feedEl.prepend(card);
+}
+
+document.getElementById('dispatchBtn').onclick = async () => {
+  const btn = document.getElementById('dispatchBtn');
+  const base = document.getElementById('apiBase').value.replace(/\/$/, '');
+  const complaint = document.getElementById('complaint').value.trim();
+
+  if(document.querySelector('.empty-state')) document.querySelector('.empty-state').remove();
+
+  if(!complaint){
+    renderCase({ticket_id: document.getElementById('ticketId').value, complaint: '(empty)'}, null, 'Complaint text is empty — this will be sent to test the 422 validation path.');
+  }
+
+  const payload = {
+    ticket_id: document.getElementById('ticketId').value || ('TKT-' + Date.now()),
+    complaint: complaint,
+    channel: document.getElementById('channel').value,
+    user_type: document.getElementById('userType').value,
+    transaction_history: readTxns()
+  };
+
+  const loadingCard = document.createElement('div');
+  loadingCard.className = 'loading-case';
+  loadingCard.innerHTML = `<div class="dot-flash"><span></span><span></span><span></span></div> dispatching case ${esc(payload.ticket_id)} to investigator…`;
+  feedEl.prepend(loadingCard);
+
+  btn.disabled = true;
+  try{
+    const res = await fetch(base + '/analyze-ticket', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    loadingCard.remove();
+    if(!res.ok){
+      renderCase(payload, null, (data && data.error) ? data.error : ('Request failed with status ' + res.status));
+    } else {
+      renderCase(payload, data, null);
+    }
+  }catch(e){
+    loadingCard.remove();
+    renderCase(payload, null, 'Network error — check the API endpoint URL above.');
+  }
+  btn.disabled = false;
+
+  // bump ticket id for next dispatch
+  const idInput = document.getElementById('ticketId');
+  const m = idInput.value.match(/^(.*?)(\d+)$/);
+  if(m){
+    idInput.value = m[1] + (parseInt(m[2],10)+1);
+  }
+};
+</script>
+
+</body>
+</html>
